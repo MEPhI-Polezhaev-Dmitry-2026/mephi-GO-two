@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
 )
 
 const (
@@ -9,32 +12,65 @@ const (
 	CHUNKS = 8
 )
 
-// generateRandomElements generates random elements.
 func generateRandomElements(size int) []int {
-	// ваш код здесь
+	if size <= 0 {
+		return []int{}
+	}
+	values := make([]int, size)
+	for i := range values {
+		values[i] = rand.Intn(size) + 1
+	}
+	return values
 }
 
-// maximum returns the maximum number of elements.
-func maximum(data []int) int {
-	// ваш код здесь
+func maximum(values []int) int {
+	if len(values) == 0 {
+		return 0
+	}
+	largest := values[0]
+	for _, value := range values[1:] {
+		if value > largest {
+			largest = value
+		}
+	}
+	return largest
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
-func maxChunks(data []int) int {
-	// ваш код здесь
+func maxChunks(values []int) int {
+	if len(values) == 0 {
+		return 0
+	}
+	workers := min(CHUNKS, len(values))
+	chunkSize := len(values) / workers
+	maxima := make([]int, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		start := i * chunkSize
+		end := start + chunkSize
+		if i == workers-1 {
+			end = len(values)
+		}
+		wg.Add(1)
+		go func(index int, chunk []int) {
+			defer wg.Done()
+			maxima[index] = maximum(chunk)
+		}(i, values[start:end])
+	}
+	wg.Wait()
+	return maximum(maxima)
 }
 
 func main() {
-	fmt.Printf("Генерируем %d целых чисел", SIZE)
-	// ваш код здесь
+	values := generateRandomElements(SIZE)
 
-	fmt.Println("Ищем максимальное значение в один поток")
-	// ваш код здесь
+	start := time.Now()
+	sequentialMax := maximum(values)
+	sequentialTime := time.Since(start).Microseconds()
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	start = time.Now()
+	parallelMax := maxChunks(values)
+	parallelTime := time.Since(start).Microseconds()
 
-	fmt.Printf("Ищем максимальное значение в %d потоков", CHUNKS)
-	// ваш код здесь
-
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Последовательный поиск: максимум %d, время %d мкс\n", sequentialMax, sequentialTime)
+	fmt.Printf("Параллельный поиск (%d горутин): максимум %d, время %d мкс\n", CHUNKS, parallelMax, parallelTime)
 }
